@@ -96,7 +96,7 @@ pub struct PipelineConfig {
     pub barge_in_cooldown_frames: usize,
     /// 打断的能量门限（AEC 后 RMS 绝对阈值）。
     /// 实测：AEC 正常时回声残留 ~0.001，AEC 周期性失准时回声 ~0.014；真人说话 ~0.03–0.11。
-    /// 取 0.03 把「AEC 失准回声尖峰」挡在下面，同时保留真人打断。
+    /// 取 0.025：比 0.03 略敏感（轻微调高打断灵敏度），仍高于 0.014 回声尖峰，不会误触发。
     pub barge_in_min_rms: f32,
     /// 是否启用语音打断（barge-in）。
     pub enable_barge_in: bool,
@@ -121,7 +121,7 @@ impl Default for PipelineConfig {
             // 0.1s 冷却：只在本轮回答的首句设置（跳过起播瞬态），后续句不再重置——
             // 旧实现每句重置 300ms，用户在句首插话会被完全忽略，句首的字全丢。
             barge_in_cooldown_frames: 10,
-            barge_in_min_rms: 0.03,
+            barge_in_min_rms: 0.025,
             enable_barge_in: true, // 启用语音打断（AEC 已工作，能量门限区分回声）
             initial_delay_ms: 950, // 真实设备实测回声延时 ~960ms
         }
@@ -271,21 +271,23 @@ where
                 if worker_epoch.load(Ordering::Relaxed) != epoch {
                     continue;
                 }
-                let chunk_tx = tts_pcm_tx.clone();
-                let cancel = worker_epoch.clone();
-                tts.synth_stream(
-                    &text,
-                    move |chunk: &[f32]| {
-                        // is_final = false：中间分块
-                        let mut pcm = audio_core::resample(tts_rate, playback_rate, chunk);
-                        for sample in &mut pcm {
-                            *sample *= 0.7;
-                        }
-                        let _ = chunk_tx.send((epoch, pcm, false));
-                    },
-                    move || cancel.load(Ordering::Relaxed) != epoch,
-                );
-                // is_final = true：本句合成完毕标记（空 pcm）
+                // 伪流式：整句非流式合成，一次返回完整 PCM（内部已 trim 首尾静音 + RMS 归一化 + 淡入）。
+                // 单块提交，无分块 HTTP 流式开销；句间响度由统一 RMS 归一化保证一致。
+                let pcm = tts.synth(&text);
+                // 打断后合成才结束：丢弃陈旧结果，不让旧句音频混入新一轮
+                if worker_epoch.load(Ordering::Relaxed) != epoch {
+                    continue;
+                }
+                // 24k -> 16k 一次性重采样（整句一次，避免逐块 FFT 冷启动瞬态）
+                let pcm = if tts_rate != playback_rate {
+                    audio_core::resample(tts_rate, playback_rate, &pcm)
+                } else {
+                    pcm
+                };
+                if !pcm.is_empty() {
+                    let _ = tts_pcm_tx.send((epoch, pcm, false));
+                }
+                // is_final = true：本句合成完毕标记（空 pcm），drain_tts 据此推进下一句
                 if tts_pcm_tx.send((epoch, Vec::new(), true)).is_err() {
                     break;
                 }
@@ -1412,7 +1414,11 @@ where
                     }
                     self.llm_text.push_str(&tok);
                     self.sentence_buf.push_str(&tok);
-                    while let Some(sentence) = Self::split_sentence(&mut self.sentence_buf) {
+                    while let Some(sentence) = if self.speak_started {
+                        Self::split_sentence(&mut self.sentence_buf)
+                    } else {
+                        Self::split_first_sentence(&mut self.sentence_buf)
+                    } {
                         if !self.speak_started {
                             self.emit(events, PipelineEvent::SpeakStart(sentence.clone()));
                             self.speak_started = true;
@@ -1454,11 +1460,22 @@ where
     }
 
     /// 只在句末标点（。！？!?、英文句号）切分，保留句内标点与韵律。
-    /// 不再在首句逗号处硬切：短句会让 TTS 串行合成赶不上播放（句间欠载空洞），
-    /// 且把完整列表切成两段会破坏跨子句的连读。
     fn split_sentence(buf: &mut String) -> Option<String> {
+        Self::split_impl(buf, false)
+    }
+
+    /// 首句切分：在约 7 字符处的弱标点（、，,）切分，缩短首句以降低首音频延迟。
+    /// 句末标点照常切；仅用于本轮第一句。
+    fn split_first_sentence(buf: &mut String) -> Option<String> {
+        Self::split_impl(buf, true)
+    }
+
+    fn split_impl(buf: &mut String, first: bool) -> Option<String> {
+        const FIRST_TARGET_CHARS: usize = 7;
         let mut previous = None;
-        for (_, (offset, ch)) in buf.char_indices().enumerate() {
+        let mut chars = 0usize;
+        for (offset, ch) in buf.char_indices() {
+            chars += 1;
             let end = offset + ch.len_utf8();
             let next = buf[end..].chars().next();
             let sentence_end = matches!(ch, '。' | '！' | '？' | '!' | '?' | '\n' | '；' | ';');
@@ -1467,6 +1484,10 @@ where
                 && !(previous.is_some_and(|c: char| c.is_ascii_alphanumeric())
                     && next.is_none_or(|c| c.is_ascii_alphanumeric()));
             if sentence_end || period_end {
+                return Some(buf.drain(..end).collect());
+            }
+            // 首句：累计 ≥7 字符后遇到顿号/逗号即切，缩短首句 → 更早出声。
+            if first && chars >= FIRST_TARGET_CHARS && matches!(ch, '、' | '，' | ',') {
                 return Some(buf.drain(..end).collect());
             }
             previous = Some(ch);

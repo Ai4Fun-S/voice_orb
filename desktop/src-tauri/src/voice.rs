@@ -6,6 +6,11 @@ use pipeline::{Pipeline, PipelineConfig, PipelineEvent, State};
 use tauri::{Emitter, Manager};
 use tokio::sync::mpsc::UnboundedReceiver;
 
+/// 参考音色（models/qwen3-tts/female_best_1.wav）的转写文本。
+/// Qwen3-TTS 的 in-context 声音克隆需要「参考音频 + 其转写」，转写让 backbone 以更丰富的
+/// 上下文条件生成，音色更稳定一致（否则仅靠单个 speaker embedding 克隆，句间音色易漂移）。
+const SPEAKER_REF_TEXT: &str = "二零二六年 one person company 火得不像话，二十多个城市出台专项扶持，三十八座城市建了一百四十三个 OPC 社区";
+
 /// 语音球音频频带（0..1 归一化），序列化后通过 Tauri 事件推给前端。
 #[derive(serde::Serialize, Clone)]
 struct OrbAudioBands {
@@ -89,7 +94,9 @@ pub async fn run_pipeline(
     let kws = wake_word::ZipformerKws::new(&kws_dir, &keywords_file)?;
     let asr = asr::StreamingZipformer::new(&asr_dir)?;
     let brain = agent::LlamaCppBrain::new("http://localhost:8080", &agent::voice_prompt());
-    let tts = tts::QwenTts::new("http://127.0.0.1:8081", Some(&tts_speaker_ref));
+    let mut tts = tts::QwenTts::new("http://127.0.0.1:8081", Some(&tts_speaker_ref));
+    // in-context 声音克隆：附上参考音色的转写，保证句间音色一致
+    tts.set_speaker_ref_text(SPEAKER_REF_TEXT);
     log_info!("desktop", "全部引擎装配完成（mic/speaker/aec/vad/kws/asr/llm/qwen3-tts）");
 
     let mut p = Pipeline::new(

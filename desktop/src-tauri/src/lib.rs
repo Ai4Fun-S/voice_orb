@@ -35,8 +35,17 @@ fn graceful_exit(
     control_tx: &tokio::sync::mpsc::UnboundedSender<OrbClick>,
 ) {
     let _ = control_tx.send(OrbClick::Shutdown);
-    // 给管线线程 ~500ms 处理 Shutdown 并 kill llama-server，避免孤儿进程
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    // 给管线线程足够时间处理 Shutdown 并回收 llama-server 子进程
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    // 兜底：确保 llama-server 被回收，避免孤儿进程占用端口、导致下次启动报「端口 8080 不可用」
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/F", "/IM", "llama-server.exe"])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW，避免闪黑框
+            .output();
+    }
     app.exit(0);
 }
 

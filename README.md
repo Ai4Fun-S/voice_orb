@@ -13,7 +13,9 @@
 - **回声消除（WebRTC AEC3）**：扬声器外放时也能准确听清近端人声，误打断少
 - **多轮持续对话**：回答结束自动回到聆听，无需重复唤醒
 - **文本输入兜底**：可打字提问（走同一套 LLM 流式回答）
-- **TTS 标点保留**：自然停顿与连读，列表/长句朗读连贯
+- **TTS 整句合成（伪流式）**：分句后逐句非流式合成、边播边预取下一句，句间 RMS 归一化响度一致，播放连贯无句界顿挫
+- **in-context 声音克隆**：参考音色 + 其转写（`speaker_ref_text`）+ 参考编码器，音色稳定、贴近参考
+- **首句快速响应**：首句约 7 字符处弱标点切分，显著降低首音频延迟
 - **打断音频转储**：`VOICE_ORB_DUMP=1` 时把打断前后的麦克风/AEC 音频写成 WAV，用于排查识别问题
 - **系统托盘 + 状态变色**：球与托盘图标随「睡眠/唤醒/聆听/思考/播报」状态变化
 
@@ -29,7 +31,7 @@
   → 唤醒（唤醒词「松鼠」/ 点击 / 托盘）
   → ASR 流式转写（中英双语 streaming zipformer）
   → LLM 流式生成（llama-server + Qwen3.5-4B，token 流）
-  → 分句 → TTS 合成（llama-server + Qwen3-TTS，/tts 端点）
+  → 分句 → TTS 整句合成（llama-server + Qwen3-TTS，/tts 端点，非流式 + 预取流水线）
   → 扬声器播放 (rodio)
 
 打断：播放中检测到近端人声 → 暂停播报 → 从人声起点回灌重识别 → 开启新一轮
@@ -69,7 +71,7 @@
 | ASR | `models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/` | 流式中英识别 |
 | LLM | `models/llm/Qwen3.5-4B-Q4_K_M.gguf` | 本地大模型（llama-server `:8080`，Vulkan） |
 | TTS 主干 | `models/qwen3-tts/Qwen3-TTS-12Hz-1.7B-Base-Q4_K_M.gguf` | 语音合成（llama-server `:8081`） |
-| TTS 声码器 | `models/qwen3-tts/mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf` | token → 音频 |
+| TTS 声码器+参考编码器 | `models/qwen3-tts/mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf` | token → 音频（含 in-context 声音克隆参考编码器） |
 | TTS 音色 | `models/qwen3-tts/female_best_1.wav` | 参考音色（声音克隆） |
 
 推理引擎：`tools/llama-server/`（llama.cpp，含全部 DLL），LLM 与 TTS 各起一个实例。
@@ -84,7 +86,7 @@ voice_orb/
 ├─ desktop/
 │  ├─ src-tauri/         # Tauri 2 桌面应用（托盘 + 透明窗口 + 语音管线接入）
 │  └─ frontend/          # WebGPU 前端（语音球渲染）
-├─ scripts/              # check.ps1（自检）、download-models.ps1（下载模型）、audio-status.ps1
+├─ scripts/              # download-models.ps1（下载模型）
 ├─ spec.md               # 打包规范
 ├─ Cargo.toml / Cargo.lock
 └─ README.md
@@ -100,14 +102,11 @@ voice_orb/
 # 1. 下载模型与 llama-server
 powershell -ExecutionPolicy Bypass -File scripts/download-models.ps1
 
-# 2. 环境/模型自检
-powershell -ExecutionPolicy Bypass -File scripts/check.ps1
-
-# 3. 构建前端（tsc + vite）
+# 2. 构建前端（tsc + vite）
 npm ci --prefix desktop/frontend
 npm run build --prefix desktop/frontend
 
-# 4. 构建桌面应用（debug）
+# 3. 构建桌面应用（debug）
 cargo build --manifest-path desktop/src-tauri/Cargo.toml
 # release
 cargo build --release --manifest-path desktop/src-tauri/Cargo.toml

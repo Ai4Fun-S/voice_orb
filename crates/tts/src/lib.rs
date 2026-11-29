@@ -1,9 +1,7 @@
 //! 语音合成（Qwen3-TTS，通过 llama-server 的 `/tts` 端点）。
 
-use std::io::Read;
-
 use base64::Engine as _;
-use logging::{log_error, log_warn};
+use logging::log_error;
 
 /// 语音合成契约（trait）。
 pub trait Synthesizer {
@@ -11,33 +9,6 @@ pub trait Synthesizer {
     fn sample_rate(&self) -> u32;
     /// 文本 → PCM（mono f32，采样率见 `sample_rate`）。
     fn synth(&mut self, text: &str) -> Vec<f32>;
-
-    /// 流式合成：把 PCM 分块产出（`on_chunk` 每块调用一次），首块延迟更低。
-    /// `should_cancel` 在每块合成前调用，返回 true 则提前停止（用于打断取消旧句）。
-    /// 默认退化为一次性 `synth`（单块）。
-    fn synth_stream<F, C>(&mut self, text: &str, mut on_chunk: F, should_cancel: C)
-    where
-        F: FnMut(&[f32]) + 'static,
-        C: Fn() -> bool + 'static,
-    {
-        // 单块合成没有输出时可安全重试一次；已有音频绝不重复提交。
-        for attempt in 0..2 {
-            if should_cancel() {
-                return;
-            }
-            let pcm = self.synth(text);
-            if should_cancel() {
-                return;
-            }
-            if !pcm.is_empty() {
-                on_chunk(&pcm);
-                return;
-            }
-            if attempt == 0 {
-                log_warn!("tts", "合成未返回音频，重试当前句");
-            }
-        }
-    }
 }
 
 /// Qwen3-TTS（llama.cpp 版）：通过 llama-server 的 `/tts` 端点合成。
@@ -46,7 +17,8 @@ pub struct QwenTts {
     url: String,
     lang: String,
     speaker_ref_b64: Option<String>,
-    agent: ureq::Agent,
+    speaker_ref_text: Option<String>,
+    client: reqwest::blocking::Client,
 }
 
 impl QwenTts {
@@ -60,18 +32,24 @@ impl QwenTts {
                 None
             }
         });
-        // 有界等待：避免 TTS 服务半开连接时 read 永久阻塞（审计 P0-1）
-        let agent = ureq::AgentBuilder::new()
-            .timeout_connect(std::time::Duration::from_millis(500))
-            .timeout_read(std::time::Duration::from_secs(25))
-            .timeout_write(std::time::Duration::from_secs(2))
-            .build();
+        // 只设连接超时（快速失败），不设 total timeout——total timeout 会截断流式响应。
+        let client = reqwest::blocking::Client::builder()
+            .connect_timeout(std::time::Duration::from_millis(500))
+            .build()
+            .expect("failed to build HTTP client");
         Self {
             url: format!("{}/tts", base_url.trim_end_matches('/')),
             lang: "zh".to_string(),
             speaker_ref_b64,
-            agent,
+            speaker_ref_text: None,
+            client,
         }
+    }
+
+    /// 设置参考音色的转写文本。Qwen3-TTS 的 in-context 声音克隆需要「参考音频 + 其转写」，
+    /// 提供更一致、更贴近参考的音色；不设则退化为仅用 speaker embedding 克隆（音色可能漂移）。
+    pub fn set_speaker_ref_text(&mut self, text: &str) {
+        self.speaker_ref_text = (!text.trim().is_empty()).then(|| text.trim().to_string());
     }
 }
 
@@ -85,17 +63,22 @@ impl Synthesizer for QwenTts {
         if let Some(ref_b64) = &self.speaker_ref_b64 {
             body["speaker_ref_b64"] = serde_json::json!(ref_b64);
         }
-        let resp = match self.agent.post(&self.url).send_json(body) {
+        if let Some(ref_text) = &self.speaker_ref_text {
+            body["speaker_ref_text"] = serde_json::json!(ref_text);
+        }
+        let resp = match self.client.post(&self.url).json(&body).send() {
             Ok(r) => r,
             Err(e) => {
                 log_error!("tts", "QwenTTS 请求失败: {e}");
                 return Vec::new();
             }
         };
-        let mut bytes = Vec::new();
-        if let Err(e) = resp.into_reader().read_to_end(&mut bytes) {
-            log_error!("tts", "QwenTTS 响应读取失败: {e}");
-            return Vec::new();
+        let bytes = match resp.bytes() {
+            Ok(b) => b.to_vec(),
+            Err(e) => {
+                log_error!("tts", "QwenTTS 响应读取失败: {e}");
+                return Vec::new();
+            }
         };
         // 解析 WAV（llama.cpp 默认 16-bit PCM）
         let cursor = std::io::Cursor::new(bytes);

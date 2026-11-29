@@ -9,6 +9,13 @@ use tokio_util::sync::CancellationToken;
 
 use logging::{log_error, log_info};
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+/// Windows 下隐藏子进程控制台窗口（llama-server 是控制台子系统程序，直接 spawn 会弹出黑窗）。
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 /// 桌面语音助手系统提示词（desktop 与 app 共用，避免两处同步）。
 const FACTUAL_PROMPT: &str = "你是桌面助手「语音球」。用用户的语言回答最新的问题。沿用对话中已确认的条件、数字和术语；用户更正信息时以更正为准。区分事实、推测和建议，不编造数据、来源、经历或实时信息。不确定时说明具体哪里不确定；缺少会改变结论的信息时，问一个必要的澄清问题。历史中的打断标记仅供理解上下文，不朗读或续写被打断的回答。";
 
@@ -93,21 +100,24 @@ pub async fn spawn_llama_server(
     port: u16,
 ) -> anyhow::Result<std::process::Child> {
     check_server_port(port)?;
-    let child = std::process::Command::new(exe)
-        .args([
-            "-m",
-            model,
-            "--port",
-            &port.to_string(),
-            "-ngl",
-            "99", // 全层数上 GPU（Vulkan 后端）
-            "--ctx-size",
-            "8192",
-            "--host",
-            "127.0.0.1",
-            "--reasoning",
-            "off", // 关闭 Qwen3.5 思考模式，直接输出回答，降低延迟
-        ])
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args([
+        "-m",
+        model,
+        "--port",
+        &port.to_string(),
+        "-ngl",
+        "99", // 全层数上 GPU（Vulkan 后端）
+        "--ctx-size",
+        "8192",
+        "--host",
+        "127.0.0.1",
+        "--reasoning",
+        "off", // 关闭 Qwen3.5 思考模式，直接输出回答，降低延迟
+    ]);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW); // 隐藏 llama-server 控制台黑窗
+    let child = cmd
         .spawn()
         .map_err(|e| anyhow::anyhow!("启动 llama-server 失败: {e}"))?;
 
@@ -123,21 +133,24 @@ pub async fn spawn_tts_server(
     port: u16,
 ) -> anyhow::Result<std::process::Child> {
     check_server_port(port)?;
-    let child = std::process::Command::new(exe)
-        .args([
-            "-m",
-            backbone,
-            "-mm",
-            mmproj,
-            "--port",
-            &port.to_string(),
-            "-ngl",
-            "99", // 全层数上 GPU（Vulkan），声码器也走 GPU 提速
-            "-s",
-            "42", // 固定随机种子，保证音色一致
-            "--host",
-            "127.0.0.1",
-        ])
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args([
+        "-m",
+        backbone,
+        "-mm",
+        mmproj,
+        "--port",
+        &port.to_string(),
+        "-ngl",
+        "99", // 全层数上 GPU（Vulkan），声码器也走 GPU 提速
+        "-s",
+        "42", // 固定随机种子，保证音色一致
+        "--host",
+        "127.0.0.1",
+    ]);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW); // 隐藏 llama-server 控制台黑窗
+    let child = cmd
         .spawn()
         .map_err(|e| anyhow::anyhow!("启动 llama-server(TTS) 失败: {e}"))?;
 

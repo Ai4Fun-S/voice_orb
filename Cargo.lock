@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "agent"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -91,7 +91,7 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "asr"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "sherpa-onnx",
@@ -105,7 +105,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "cpal 0.16.0",
@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "echo-cancel"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "aec3",
  "anyhow",
@@ -660,6 +660,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -1186,7 +1187,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "logging"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "time",
 ]
@@ -1575,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "orb"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "parking_lot"
@@ -1624,7 +1625,7 @@ checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 
 [[package]]
 name = "pipeline"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "agent",
  "anyhow",
@@ -1767,6 +1768,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",
@@ -2509,13 +2511,13 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tts"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "hound",
  "logging",
+ "reqwest",
  "serde_json",
- "ureq",
 ]
 
 [[package]]
@@ -2554,8 +2556,6 @@ dependencies = [
  "once_cell",
  "rustls",
  "rustls-pki-types",
- "serde",
- "serde_json",
  "url",
  "webpki-roots 0.26.11",
 ]
@@ -2589,7 +2589,7 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "vad"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "sherpa-onnx",
@@ -2603,7 +2603,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
 name = "wake-word"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "sherpa-onnx",

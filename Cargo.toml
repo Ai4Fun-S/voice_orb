@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 
 [workspace.dependencies]
@@ -38,4 +38,4 @@ hound = "3.5"
 aec3 = "0.4"
 
 # LLM 客户端
-reqwest = { version = "0.12", features = ["json", "stream"] }
+reqwest = { version = "0.12", features = ["json", "stream", "blocking"] }
