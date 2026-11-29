@@ -1,0 +1,24 @@
+语音球 · 安装与模型说明
+========================
+
+本安装包已包含：
+  - 语音球主程序
+  - llama-server（本地推理引擎，tools/llama-server/）
+  - VAD 语音活动检测（models/vad/）
+  - 唤醒词模型（models/sherpa-onnx-kws-.../）
+
+需单独下载的大模型（放到安装目录的 models 文件夹下，按子目录放好）：
+
+  models/
+  ├─ llm/
+  │   └─ Qwen3.5-4B-Q4_K_M.gguf          （LLM，约 2.74GB）
+  ├─ qwen3-tts/
+  │   ├─ Qwen3-TTS-12Hz-1.7B-Base-Q4_K_M.gguf
+  │   ├─ mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf
+  │   └─ female_best_1.wav
+  ├─ sherpa-onnx-sense-voice-2024-07-17/   （英文整句复核，含 model.int8.onnx 和 sensevoice-tokens.txt）
+  └─ sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/   （ASR，整个目录）
+
+「指定文件夹」= 安装目录下的 models 文件夹（与主程序同级，或主程序旁的 resources/models）。
+
+替换本地模型：把对应子目录里的 .gguf/.onnx 文件换成同名的其他模型即可，主程序无需改动。

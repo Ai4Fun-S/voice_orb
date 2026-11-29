@@ -1,0 +1,11 @@
+[package]
+name = "audio-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cpal = { workspace = true }
+rodio = { workspace = true }
+rubato = { workspace = true }
+anyhow = { workspace = true }
+logging = { path = "../logging" }

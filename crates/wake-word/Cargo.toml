@@ -1,0 +1,8 @@
+[package]
+name = "wake-word"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sherpa-onnx = { workspace = true }
+anyhow = { workspace = true }

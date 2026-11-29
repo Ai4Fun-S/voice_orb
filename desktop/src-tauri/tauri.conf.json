@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "语音球",
+  "version": "0.2.0",
+  "identifier": "com.voiceorb.desktop",
+  "build": {
+    "beforeBuildCommand": { "script": "npm run build", "cwd": "../frontend" },
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "语音球",
+        "width": 256,
+        "height": 46,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false
+      }
+    ],
+    "security": {
+      "csp": null
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/voice-orb-app.png", "icons/voice-orb-app.ico"],
+    "resources": [
+      "安装说明.txt",
+      "../../models/vad/**/*",
+      "../../models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/**/*",
+      "../../tools/llama-server/**/*"
+    ]
+  }
+}

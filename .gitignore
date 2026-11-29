@@ -1,0 +1,42 @@
+# 编译产物
+/target/
+**/target/
+
+# 模型文件（大，用 scripts/download-models.ps1 重新下载）
+/models/
+
+# 测试/临时输出
+*.wav
+fixtures/out.wav
+tts_num_test.wav
+
+# 语音球运行日志
+voice_orb.log
+# 打断音频转储（含麦克风录音，VOICE_ORB_DUMP=1 时生成）
+logs/dumps/
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+*.tmp
+
+# 环境
+.env
+*.local
+
+# 归档的大文件（模型/工具二进制不提交）
+archive/models/
+archive/tools/
+archive/audio/
+# 前端依赖
+desktop/frontend/node_modules/
+# 前端构建产物
+desktop/frontend/dist/
+# Tauri 生成代码（tauri-build 自动生成）
+desktop/src-tauri/gen/
+
+# 工具工作目录
+.workbuddy/
+
+# 下载的二进制依赖（llama-server 及 DLL）
+tools/

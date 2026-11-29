@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>语音球</title>
+</head>
+<body>
+  <main class="window">
+    <div class="voice-stack" id="voice-stack">
+      <section class="reply" id="reply" aria-label="语音球回复" hidden>
+        <header class="reply-header">
+          <span class="reply-question" id="reply-question"></span>
+          <button type="button" class="reply-close" id="close-reply" aria-label="收起回复">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </button>
+        </header>
+        <div class="reply-body" id="reply-body" role="region" aria-label="回复正文" aria-busy="false" tabindex="0">
+          <div id="reply-text"></div><span class="reply-caret" aria-hidden="true"></span>
+        </div>
+      </section>
+      <form class="composer" id="composer">
+        <button type="button" class="orb" id="orb-shell" aria-label="唤醒或取消唤醒" aria-pressed="false" title="点击唤醒或取消，拖动可移动窗口">
+          <canvas id="orb" aria-hidden="true"></canvas>
+        </button>
+        <div class="field">
+          <label class="sr-only" for="message">消息</label>
+          <input id="message" type="text" placeholder="输入消息，回车发送" autocomplete="off" enterkeyhint="send">
+        </div>
+        <button type="button" class="reply-toggle" id="toggle-reply" aria-controls="reply" aria-expanded="false" aria-label="展开文字回答" title="展开文字回答" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 15 6-6 6 6"></path>
+          </svg>
+        </button>
+      </form>
+    </div>
+    <p class="sr-only" id="status" role="status"></p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

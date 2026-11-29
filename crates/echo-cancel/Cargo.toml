@@ -1,0 +1,8 @@
+[package]
+name = "echo-cancel"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aec3 = { workspace = true }
+anyhow = { workspace = true }

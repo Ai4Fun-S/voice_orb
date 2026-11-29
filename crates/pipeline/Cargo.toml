@@ -1,0 +1,22 @@
+[package]
+name = "pipeline"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+futures-util = { workspace = true }
+anyhow = { workspace = true }
+
+audio-core = { path = "../audio-core" }
+logging = { path = "../logging" }
+echo-cancel = { path = "../echo-cancel" }
+vad = { path = "../vad" }
+wake-word = { path = "../wake-word" }
+asr = { path = "../asr" }
+agent = { path = "../agent" }
+tts = { path = "../tts" }
+orb = { path = "../orb" }
+# 打断音频转储（诊断用，VOICE_ORB_DUMP=1 开启）
+hound = { workspace = true }

@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/audio-core",
+    "crates/echo-cancel",
+    "crates/vad",
+    "crates/wake-word",
+    "crates/asr",
+    "crates/agent",
+    "crates/tts",
+    "crates/pipeline",
+    "crates/orb",
+    "crates/logging",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 语音引擎：官方 sherpa-onnx Rust API（v2，自动下载预编译原生库）
+sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
+
+# 音频
+cpal = "0.16"
+rodio = "0.20"
+rubato = "0.16"
+hound = "3.5"
+
+# 回声消除（纯 Rust WebRTC AEC3）
+aec3 = "0.4"
+
+# LLM 客户端
+reqwest = { version = "0.12", features = ["json", "stream"] }

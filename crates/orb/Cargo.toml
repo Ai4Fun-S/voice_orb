@@ -1,0 +1,6 @@
+[package]
+name = "orb"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

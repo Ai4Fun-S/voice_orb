@@ -1,0 +1,13 @@
+[package]
+name = "tts"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+logging = { path = "../logging" }
+ureq = { version = "2", features = ["json"] }
+serde_json = { workspace = true }
+base64 = "0.22"
+hound = { workspace = true }
+
+[dev-dependencies]

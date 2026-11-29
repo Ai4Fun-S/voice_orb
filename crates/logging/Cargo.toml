@@ -1,0 +1,8 @@
+[package]
+name = "logging"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# 仅用于生成本地时区的可读时间戳（依赖树里已有，零额外编译成本）
+time = { version = "0.3", features = ["local-offset"] }

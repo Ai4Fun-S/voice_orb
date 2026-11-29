@@ -1,0 +1,36 @@
+[package]
+name = "voice-orb-desktop"
+version = "0.2.0"
+description = "桌面语音球（跨 Windows/macOS）"
+edition = "2021"
+
+# 独立工作区：Tauri 应用有自己的构建流程，与主 workspace 隔离
+[workspace]
+
+[lib]
+name = "voice_orb_desktop"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+anyhow = "1"
+
+# 现有语音管线 crates
+audio-core = { path = "../../crates/audio-core" }
+echo-cancel = { path = "../../crates/echo-cancel" }
+vad = { path = "../../crates/vad" }
+wake-word = { path = "../../crates/wake-word" }
+asr = { path = "../../crates/asr" }
+agent = { path = "../../crates/agent" }
+tts = { path = "../../crates/tts" }
+pipeline = { path = "../../crates/pipeline" }
+orb = { path = "../../crates/orb" }
+logging = { path = "../../crates/logging" }
