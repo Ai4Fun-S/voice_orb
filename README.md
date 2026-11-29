@@ -62,7 +62,7 @@
 
 ## 模型
 
-模型与 llama-server **不随仓库分发**，通过 `scripts/download-models.ps1` 下载到 `models/`、`tools/`。
+模型 **不随仓库分发**，通过 `scripts/download-models.ps1` 下载到 `models/`（含 VAD/KWS/ASR/sense-voice/LLM/Qwen3-TTS 主干+mmproj）。llama-server、参考音色 wav、参考编码器版 mmproj 需按下方「依赖准备」单独构建/提供。
 
 | 用途 | 模型文件 | 说明 |
 |------|---------|------|
@@ -113,6 +113,36 @@ cargo build --release --manifest-path desktop/src-tauri/Cargo.toml
 ```
 
 产物：`desktop/src-tauri/target/{debug,release}/voice-orb-desktop.exe`
+
+---
+
+## 依赖准备
+
+模型由 `scripts/download-models.ps1` 下载。以下两项需单独准备：
+
+### llama-server（含 Qwen3-TTS mtmd 支持）
+
+从 llama.cpp 源码编译（前置：MSVC Build Tools 2022 + CMake + Vulkan SDK）：
+
+```powershell
+git clone https://github.com/ggml-org/llama.cpp.git
+cd llama.cpp
+cmake -B build -DGGML_VULKAN=ON
+cmake --build build --config Release -j
+# 拷贝 llama-server.exe 与全部 DLL（ggml*.dll / llama*.dll / mtmd.dll）到 tools/llama-server/
+```
+
+### 参考编码器版 mmproj（可选，用于 in-context 声音克隆）
+
+官方 GGUF 的 mmproj 不含参考编码器（446MB）。需要 ICL 声音克隆时，下载原始权重后重转（约 632MB）：
+
+```powershell
+HF_ENDPOINT=https://hf-mirror.com huggingface-cli download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir models/qwen3-tts-hf
+pip install -e llama.cpp/gguf-py
+python llama.cpp/convert_hf_to_gguf.py models/qwen3-tts-hf --mmproj --outfile models/qwen3-tts/mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf --outtype q8_0
+```
+
+参考音色 `models/qwen3-tts/female_best_1.wav` 及其中文转写见 `desktop/src-tauri/src/voice.rs` 的 `SPEAKER_REF_TEXT`。
 
 ---
 
