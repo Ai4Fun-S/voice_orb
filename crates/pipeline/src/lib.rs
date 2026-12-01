@@ -1301,13 +1301,17 @@ where
         candidate
     }
 
-    /// 只有回灌触及上限才提示可能缺少句首。
+    /// 只有回灌触及上限才提示可能缺少句首。同时检测输入语言：英文为主时显式注入英文回答指令，
+    /// 小模型对 system 里的通用语言规则遵循不稳，直接放到最新 user 消息最可靠。
     fn build_user_prompt(&self, user: &str) -> String {
-        if self.head_truncated {
-            format!("{user}\n（请直接回答能理解的问题。仅在缺少作答必需的信息时追问。）")
-        } else {
-            user.to_string()
+        let mut prompt = user.to_string();
+        if is_predominantly_english(user) {
+            prompt.push_str("\n(Answer in English.)");
         }
+        if self.head_truncated {
+            prompt.push_str("\n（请直接回答能理解的问题。仅在缺少作答必需的信息时追问。）");
+        }
+        prompt
     }
 
     /// 把文本交给 TTS worker 异步合成（不阻塞音频循环）。
@@ -1414,11 +1418,7 @@ where
                     }
                     self.llm_text.push_str(&tok);
                     self.sentence_buf.push_str(&tok);
-                    while let Some(sentence) = if self.speak_started {
-                        Self::split_sentence(&mut self.sentence_buf)
-                    } else {
-                        Self::split_first_sentence(&mut self.sentence_buf)
-                    } {
+                    while let Some(sentence) = Self::split_sentence(&mut self.sentence_buf) {
                         if !self.speak_started {
                             self.emit(events, PipelineEvent::SpeakStart(sentence.clone()));
                             self.speak_started = true;
@@ -1459,19 +1459,14 @@ where
         }
     }
 
-    /// 只在句末标点（。！？!?、英文句号）切分，保留句内标点与韵律。
+    /// 弱标点切分：所有句子统一在约 7 字符处的弱标点（、，,）切分，句末标点照常切。
+    /// 短句让单句合成时间短于上一句播放时间，伪流式预取才能无缝衔接，消除句间静音。
     fn split_sentence(buf: &mut String) -> Option<String> {
-        Self::split_impl(buf, false)
+        Self::split_impl(buf)
     }
 
-    /// 首句切分：在约 7 字符处的弱标点（、，,）切分，缩短首句以降低首音频延迟。
-    /// 句末标点照常切；仅用于本轮第一句。
-    fn split_first_sentence(buf: &mut String) -> Option<String> {
-        Self::split_impl(buf, true)
-    }
-
-    fn split_impl(buf: &mut String, first: bool) -> Option<String> {
-        const FIRST_TARGET_CHARS: usize = 7;
+    fn split_impl(buf: &mut String) -> Option<String> {
+        const TARGET_CHARS: usize = 7;
         let mut previous = None;
         let mut chars = 0usize;
         for (offset, ch) in buf.char_indices() {
@@ -1486,8 +1481,8 @@ where
             if sentence_end || period_end {
                 return Some(buf.drain(..end).collect());
             }
-            // 首句：累计 ≥7 字符后遇到顿号/逗号即切，缩短首句 → 更早出声。
-            if first && chars >= FIRST_TARGET_CHARS && matches!(ch, '、' | '，' | ',') {
+            // 累计 ≥7 字符后遇到顿号/逗号即切：所有句子统一短切，快速出音且无缝衔接。
+            if chars >= TARGET_CHARS && matches!(ch, '、' | '，' | ',') {
                 return Some(buf.drain(..end).collect());
             }
             previous = Some(ch);
@@ -1541,6 +1536,14 @@ fn rms_of(samples: &[f32]) -> f32 {
         return 0.0;
     }
     (samples.iter().map(|v| v * v).sum::<f32>() / samples.len() as f32).sqrt()
+}
+
+/// 判断用户输入是否以英文为主（用于选择回复语言）。
+/// 含 ≥2 个汉字判中文（中文夹英文术语仍走中文）；否则有英文字母判英文。
+fn is_predominantly_english(text: &str) -> bool {
+    let cjk = text.chars().filter(|&c| matches!(c as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF)).count();
+    let ascii = text.chars().filter(|c| c.is_ascii_alphabetic()).count();
+    cjk < 2 && ascii > 0
 }
 
 /// 打断前每帧快照：原始麦克风、AEC 输出（含增益）、render 参考，以及人声证据。

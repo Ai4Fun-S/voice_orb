@@ -17,9 +17,9 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// 桌面语音助手系统提示词（desktop 与 app 共用，避免两处同步）。
-const FACTUAL_PROMPT: &str = "你是桌面助手「语音球」。用用户的语言回答最新的问题。沿用对话中已确认的条件、数字和术语；用户更正信息时以更正为准。区分事实、推测和建议，不编造数据、来源、经历或实时信息。不确定时说明具体哪里不确定；缺少会改变结论的信息时，问一个必要的澄清问题。历史中的打断标记仅供理解上下文，不朗读或续写被打断的回答。";
+const FACTUAL_PROMPT: &str = "你是桌面助手「语音球」。回复语言与用户最新消息保持一致：中文问中文答、英文问英文答、其它语言用对应语言答。混合多语种时按用户意图选择主要语言（如中文夹英文术语用中文回答并保留术语原文；整句英文用英文回答）。沿用对话中已确认的条件、数字和术语；用户更正信息时以更正为准。区分事实、推测和建议，不编造数据、来源、经历或实时信息。不确定时说明具体哪里不确定；缺少会改变结论的信息时，问一个必要的澄清问题。历史中的打断标记仅供理解上下文，不朗读或续写被打断的回答。";
 
-const BRIEF_ANSWER: &str = "口语化回复，回答尽量简短，维持对话继续。不复述问题，不用寒暄。使用纯文本格式，不要使用markdown格式，句子之间用顿号「、」、逗号「，」或句号「。」断开。";
+const BRIEF_ANSWER: &str = "口语化回复，整段回答不超过 60 个字，最多 2–3 句话。列清单时只给最推荐的 3–5 项。直接给出结论；缺少回答所需信息时才问一个必要的澄清问题，除此之外不反问、不追问。不复述问题，不用寒暄。使用纯文本格式，不要使用 markdown 格式，句子之间用顿号「、」、逗号「，」或句号「。」断开。";
 
 pub fn voice_prompt() -> String {
     format!("{FACTUAL_PROMPT} 这是语音对话。{BRIEF_ANSWER}数值、单位和符号尽量用口语表达。使用适合朗读的纯文本。")
@@ -260,7 +260,7 @@ impl LlamaCppBrain {
             client,
             base_url: base_url.trim_end_matches('/').to_string(),
             system: system_prompt.to_string(),
-            max_tokens: 320,
+            max_tokens: 128,
         }
     }
 }
@@ -294,10 +294,10 @@ impl Brain for LlamaCppBrain {
         let body = serde_json::json!({
             "messages": messages,
             "stream": true,
-            "temperature": 0.75,
+            "temperature": 0.6,
             "top_p": 0.9,
             "max_tokens": self.max_tokens,
-            "repeat_penalty": 1.05,
+            "repeat_penalty": 1.15,
         });
 
         let client = self.client.clone();

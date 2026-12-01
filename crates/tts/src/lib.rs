@@ -59,7 +59,9 @@ impl Synthesizer for QwenTts {
     }
 
     fn synth(&mut self, text: &str) -> Vec<f32> {
-        let mut body = serde_json::json!({ "input": text, "lang": self.lang, "seed": 42 });
+        // 根据合成文本语言动态选择 lang：英文文本用 en，否则用默认 zh。
+        let lang: &str = if is_english(text) { "en" } else { &self.lang };
+        let mut body = serde_json::json!({ "input": text, "lang": lang, "seed": 42 });
         if let Some(ref_b64) = &self.speaker_ref_b64 {
             body["speaker_ref_b64"] = serde_json::json!(ref_b64);
         }
@@ -155,4 +157,11 @@ impl Synthesizer for QwenTts {
         }
         samples
     }
+}
+
+/// 判断文本是否以英文为主（用于选择 TTS 的 lang 参数）。
+fn is_english(text: &str) -> bool {
+    let cjk = text.chars().filter(|&c| matches!(c as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF)).count();
+    let ascii = text.chars().filter(|c| c.is_ascii_alphabetic()).count();
+    cjk < 2 && ascii > 0
 }
